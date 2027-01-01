@@ -1,0 +1,9 @@
+{
+  "name": "pulso-lab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Laboratorio de pruebas y retos con resultados locales y clasificación pública opcional",
+  "scripts": { "start": "node server.js", "build": "node scripts/build-pages.mjs", "preview": "npm run build && node scripts/preview-pages.mjs" },
+  "engines": { "node": ">=20" }
+}
