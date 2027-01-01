@@ -339,3 +339,9 @@ td, th { padding: 12px 9px; border-bottom: 1px solid #e8ede3; }
   .main-nav a { padding: 9px; }
   .main-nav a span { display: none; }
 }
+.live-clock { position: sticky; top: 8px; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; padding: 10px 14px; background: #eaf3dd; border: 1px solid #d5e5c4; border-radius: 12px; color: #35502e; }
+.live-clock > span { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+.live-clock strong { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: clamp(20px, 4vw, 28px); letter-spacing: -.04em; }
+.number-board { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(5px, 1.2vw, 10px); width: min(520px, 100%); margin-inline: auto; }
+.number-board button { min-height: 0; aspect-ratio: 1; font-size: clamp(19px, 4vw, 30px); touch-action: manipulation; }
+.number-board button.empty-slot { visibility: hidden; }

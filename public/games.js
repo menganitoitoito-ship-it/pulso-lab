@@ -150,7 +150,35 @@ function readingQuestions() {
 }
 
 
-export function mountGame(root, test, onFinish) {
+export function createGameClock(element, test) {
+  const label=element.querySelector('[data-clock-label]');
+  const value=element.querySelector('[data-clock-value]');
+  const duration=test.game==='clicks' ? 10000 : test.game==='targets' ? 20000 : null;
+  let started=null, interval=null, concealed=false;
+  const format=ms=>{
+    const tenths=Math.floor(Math.max(0,ms)/100);
+    const minutes=Math.floor(tenths/600), seconds=Math.floor(tenths/10)%60;
+    return String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0')+'.'+tenths%10;
+  };
+  const render=()=>{
+    label.textContent=concealed ? 'Tiempo oculto' : duration ? 'Tiempo restante' : 'Tiempo de sesión';
+    const elapsed=started===null ? 0 : performance.now()-started;
+    value.textContent=concealed ? '••:••.•' : format(duration ? Math.max(0,duration-elapsed) : elapsed);
+  };
+  const start=()=>{
+    if(started!==null) return;
+    started=performance.now();
+    render();
+    interval=setInterval(render,80);
+  };
+  const conceal=()=>{concealed=true;render();};
+  const dispose=()=>{clearInterval(interval);interval=null;};
+  render();
+  if(!duration && test.game!=='estimate') start();
+  return {start,conceal,dispose};
+}
+
+export function mountGame(root, test, onFinish, clock) {
   let alive = true;
   const timers = new Set(), cleanups = [];
   const later = (fn, ms) => {
@@ -194,13 +222,22 @@ export function mountGame(root, test, onFinish) {
 
   if (test.game === 'numbers') {
     let next = 1, started = performance.now(), errors = 0;
-    const numbers = shuffle(range(50).map(i=>i+1));
-    show(`<div class="game-hud"><strong id="next-number">Busca el 1</strong><span>50 números</span></div><div class="number-board">${numbers.map(n=>`<button data-n="${n}">${n}</button>`).join('')}</div>`);
+    const numbers = shuffle(range(25).map(i=>i+1));
+    show(`<div class="game-hud"><strong id="next-number">Busca el 1</strong><span id="number-progress">0 / 50</span></div><div class="number-board">${numbers.map(n=>`<button data-n="${n}">${n}</button>`).join('')}</div>`);
     click('[data-n]', el => {
       if (Number(el.dataset.n) !== next) {
         errors++; el.classList.add('wrong'); later(()=>el.classList.remove('wrong'), 300); return;
       }
-      el.disabled = true; el.classList.add('found'); next++;
+      el.classList.remove('wrong');
+      if(next<=25) {
+        el.dataset.n=String(next+25);
+        el.textContent=String(next+25);
+      } else {
+        el.disabled=true;
+        el.classList.add('empty-slot');
+      }
+      next++;
+      root.querySelector('#number-progress').textContent=`${next-1} / 50`;
       if (next === 51) finish((performance.now()-started)/1000, `${errors} errores · 50 números`);
       else root.querySelector('#next-number').textContent = `Busca el ${next}`;
     });
@@ -209,7 +246,7 @@ export function mountGame(root, test, onFinish) {
     const render = () => {
       const audioWaiting = test.mode === 'audio' && phase !== 'ready';
       const message = audioWaiting ? 'Escucha y pulsa al oír el tono' : phase === 'ready' ? 'Pulsa para comenzar' : phase === 'wait' ? 'Espera el cambio…' : '¡Ahora!';
-      show(`${progress(samples.length,5,'Intentos')}<button class="reaction-zone ${audioWaiting ? 'wait' : phase}" id="reaction-zone">${message}<small>${audioWaiting ? 'Haz clic o toca cuando lo oigas' : phase === 'wait' ? 'No pulses todavía' : 'Haz clic o toca esta zona'}</small></button>`);
+      show(`${progress(samples.length,5,'Intentos')}${samples.length && phase==='ready' ? `<div class="game-hud"><strong>Última respuesta</strong><span>${Math.round(samples[samples.length-1])} ms</span></div>` : ''}<button class="reaction-zone ${audioWaiting ? 'wait' : phase}" id="reaction-zone">${message}<small>${audioWaiting ? 'Haz clic o toca cuando lo oigas' : phase === 'wait' ? 'No pulses todavía' : 'Haz clic o toca esta zona'}</small></button>`);
       click('#reaction-zone', () => {
         if (phase === 'ready') {
           if (test.mode === 'audio') tone(220,.03);
@@ -246,6 +283,7 @@ export function mountGame(root, test, onFinish) {
     show(`<div class="game-hud"><strong id="count">0</strong><span id="remaining">10 s</span></div><button class="action-zone" id="click-zone">${test.mode === 'space' ? 'Pulsa la barra espaciadora' : 'Pulsa aquí para empezar'}<small>La cuenta empieza con la primera pulsación</small></button>`);
     const hit = () => {
       if (!start) {
+        clock?.start();
         start = performance.now();
         const update = () => {
           const left = Math.max(0, 10000-(performance.now()-start));
@@ -270,6 +308,7 @@ export function mountGame(root, test, onFinish) {
     move();
     listen(target,'click', () => {
       if (!start) {
+        clock?.start();
         start = performance.now();
         const update = () => {
           const left = Math.max(0, 20000-(performance.now()-start));
@@ -352,7 +391,7 @@ export function mountGame(root, test, onFinish) {
     let start;
     show(`<button class="action-zone" id="estimate">Iniciar los 10 segundos<small>El reloj quedará oculto</small></button>`);
     click('#estimate',el=>{
-      if (!start) { start = performance.now(); el.innerHTML = 'Detener<small>Pulsa cuando creas que han pasado 10 segundos</small>'; }
+      if (!start) { clock?.start(); clock?.conceal(); start = performance.now(); el.innerHTML = 'Detener<small>Pulsa cuando creas que han pasado 10 segundos</small>'; }
       else { const elapsed = performance.now()-start; finish(Math.abs(elapsed-10000), `Tiempo real ${(elapsed/1000).toFixed(2)} s`); }
     });
   } else if (test.game === 'rhythm') {

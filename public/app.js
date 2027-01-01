@@ -1,7 +1,7 @@
 
 import { tests, categories, categoryName } from './catalog.js';
 import { icon, logo, heroArt, cardArt } from './visuals.js';
-import { mountGame } from './games.js';
+import { createGameClock, mountGame } from './games.js';
 import { mountIQ, getIQProgress, discardIQProgress, resetIQBank, renderIQReport } from './iq-game.js';
 import { apiBase } from './runtime-config.js';
 import { setupPWA } from './pwa.js';
@@ -108,7 +108,7 @@ function home(scrollToCatalog) {
 }
 
 const instructions = {
-  numbers: 'Selecciona los números del 1 al 50 en orden ascendente. El tiempo empieza al abrir el tablero y termina al encontrar el 50.',
+  numbers: 'Selecciona los números en orden. Hay 25 casillas. Al pulsar del 1 al 25, aparecerán del 26 al 50 en su lugar. Después desaparecerán al pulsarlos. El reloj empieza al abrir el tablero.',
   reaction: 'Pulsa para iniciar cada intento. Espera la señal y responde lo antes posible. Se calcula la media de cinco intentos.',
   sequence: 'Observa la secuencia de casillas y repítela en el mismo orden. Cada nivel añade un paso.',
   gridMemory: 'Observa las casillas iluminadas en orden y repite la secuencia cuando se indique.',
@@ -156,14 +156,19 @@ function testIntro(test) {
 }
 function startGame(test, options={}) {
   main.innerHTML = `<div class="subpage"><div class="game-top"><button class="back-link" id="leave-game">${icon('back',17)} Salir de la prueba</button><span>${test.name}</span></div>
-    <div class="panel game-panel" id="game"></div></div>`;
+    <div class="panel game-panel"><div class="live-clock" role="timer" aria-live="off">
+      <span>${icon('clock',18)} <span data-clock-label>Tiempo de sesión</span></span><strong data-clock-value>00:00.0</strong>
+    </div><div id="game"></div></div></div>`;
+  const clock=createGameClock(main.querySelector('.live-clock'),test);
   main.querySelector('#leave-game').addEventListener('click',()=>{ cleanupGame?.(); cleanupGame=null; testIntro(test); });
   const complete=result=>{
+    clock.dispose();
     cleanupGame=null;
     currentResult = { id:id(), test:test.id, score:result.score, detail:result.detail, date:new Date().toISOString(), device:deviceType(), saved:false, published:false, report:result.report, iqSession:result.continuation };
     go('resultado');
   };
-  cleanupGame = test.game==='iq' ? mountIQ(main.querySelector('#game'),test,complete,options) : mountGame(main.querySelector('#game'),test,complete);
+  const disposeGame = test.game==='iq' ? mountIQ(main.querySelector('#game'),test,complete,options) : mountGame(main.querySelector('#game'),test,complete,clock);
+  cleanupGame=()=>{clock.dispose();disposeGame?.();};
 }
 function saveResult(result) {
   const history=getHistory(), index=history.findIndex(r=>r.id===result.id);
